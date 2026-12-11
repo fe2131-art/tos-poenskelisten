@@ -1,0 +1,185 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Upstream author image
+    # (aunefyren/poenskelisten
+    # on Docker Hub),
+    # version-pinned to v2.7.0
+    # for amd64 and arm64
+    # (verified from the Docker
+    # Hub API), not latest. The
+    # image is bundled
+    # unmodified. Poenskelisten
+    # (upstream spelling
+    # P\u00f8nskelisten) is
+    # GPL-3.0 licensed
+    # (upstream LICENSE bundled
+    # verbatim as
+    # upstream-LICENSE.txt), and
+    # the name is a trademark of
+    # its owner (see the .lang,
+    # disclosed in all 26
+    # languages). It is a
+    # wishlist and gift-sharing
+    # app in one container. The
+    # embedded SQLite database
+    # is selected explicitly
+    # (dbtype=sqlite below; the
+    # upstream default would be
+    # MySQL), so no external
+    # database is needed
+    # (verified live).
+    image: aunefyren/poenskelisten:v2.7.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's
+    # data/files subfolder is
+    # mounted at /app/files and
+    # holds config.json (mode
+    # 600, holds generated
+    # signing keys), the SQLite
+    # database data.db and
+    # poenskelisten.log;
+    # data/images is mounted at
+    # /app/images and holds
+    # uploaded wish and profile
+    # pictures. An empty folder
+    # is safe: first start
+    # creates the config,
+    # database and log
+    # (verified live). Privacy:
+    # accounts, wishlists,
+    # images and keys stay in
+    # the app data folder, and
+    # deleting that folder
+    # deletes them.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data/files:/app/files
+      - /Volume1/DockerAppData/__APP_ID__/data/images:/app/images
+    # Web UI port only:
+    # http://<NAS>:18598/
+    # (8080 inside the
+    # container). IMPORTANT
+    # first setup, verified
+    # live: sign-in is only
+    # allowed from the address
+    # configured as the
+    # external URL, which is
+    # unset by default, so
+    # before registering, edit
+    # data/files/config.json in
+    # the app data folder and
+    # set
+    # poenskelisten_external_url
+    # to http://<NAS>:18598
+    # (your NAS address), then
+    # restart the app. Opening
+    # the app before that shows
+    # a page explaining this.
+    # Registration is
+    # invite-only at all times
+    # and there is no default
+    # account or password: on
+    # the very first start one
+    # invite code is generated
+    # and written to
+    # data/files/poenskelisten.log;
+    # register with it
+    # immediately and that
+    # first account becomes
+    # the administrator, who
+    # can create further invite
+    # codes and delete users
+    # in the admin panel
+    # (verified live:
+    # registration without a
+    # valid invite is refused,
+    # a used invite cannot be
+    # reused). The connection
+    # is plain HTTP, so use it
+    # only on a trusted LAN and
+    # never expose it to the
+    # internet (see the .lang,
+    # disclosed in all 26
+    # languages).
+    ports:
+      - "18598:8080"
+    # No secret is written in
+    # this file. Third-party
+    # API disclosure: by
+    # default no external
+    # service is contacted and
+    # no analytics or telemetry
+    # is sent; OpenID Connect
+    # single sign-on, SMTP
+    # e-mail and the MCP server
+    # are all off by default
+    # and only connect to
+    # providers an administrator
+    # configures in
+    # config.json (verified
+    # live: oidc_enabled,
+    # mcp_enabled and
+    # smtp_enabled are false).
+    # A wishlist can be shared
+    # through a public link
+    # only when its owner turns
+    # that on.
+    environment:
+      - dbtype=sqlite
+      - timezone=${TZ:-Asia/Shanghai}
+      - PUID=1000
+      - PGID=1000
+    # user: "0:0" is DELIBERATE
+    # for the entrypoint
+    # wrapper only: it enables
+    # the one-time first-start
+    # invite code (only while
+    # no database exists yet,
+    # so restarts do not mint
+    # new codes) and then runs
+    # the upstream entrypoint,
+    # which hands /app/files
+    # and /app/images to uid
+    # 1000 and drops to that
+    # unprivileged user with
+    # su-exec; the server
+    # itself runs as uid 1000.
+    # This root exemption is
+    # disclosed in the .lang in
+    # all 26 languages.
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /app/files /app/images
+        if [ ! -f /app/files/data.db ]; then
+          generateinvite=true
+          export generateinvite
+        fi
+        exec /app/entrypoint.sh
+    # Healthcheck: the login
+    # page must answer on
+    # loopback. The image ships
+    # busybox wget (verified
+    # live: exit 0 on /login,
+    # exit 1 on a 404 path).
+    # Proxy variables are unset
+    # first so the probe always
+    # goes directly to
+    # loopback. The server
+    # answers within a few
+    # seconds (verified live).
+    healthcheck:
+      test: ["CMD-SHELL", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; wget -q -O /dev/null http://127.0.0.1:8080/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18598
+    protocol: http
