@@ -131,25 +131,22 @@ services:
       - timezone=${TZ:-Asia/Shanghai}
       - PUID=1000
       - PGID=1000
-    # user: "0:0" is DELIBERATE
-    # for the entrypoint
-    # wrapper only: it enables
-    # the one-time first-start
-    # invite code (only while
-    # no database exists yet,
-    # so restarts do not mint
-    # new codes) and then runs
-    # the upstream entrypoint,
-    # which hands /app/files
-    # and /app/images to uid
-    # 1000 and drops to that
-    # unprivileged user with
-    # su-exec; the server
-    # itself runs as uid 1000.
-    # This root exemption is
-    # disclosed in the .lang in
-    # all 26 languages.
-    user: "0:0"
+    # Non-root (V1 rectification):
+    # the wrapper enables the
+    # one-time first-start invite
+    # code (only while no
+    # database exists yet, so
+    # restarts do not mint new
+    # codes) and then runs the
+    # upstream entrypoint, which
+    # runs as uid 1000 directly
+    # when started non-root (it
+    # only chowns and drops with
+    # su-exec when started as
+    # root); the server itself
+    # runs as uid 1000, never as
+    # root.
+    user: "1000:1000"
     entrypoint:
       - /bin/sh
       - -c
